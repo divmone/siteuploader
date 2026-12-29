@@ -10,7 +10,6 @@ import (
 	"net"
 	"os"
 	"path"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -222,17 +221,10 @@ func (r *remote) download(source, target string) error {
 		return err
 	}
 	defer f.Close()
-	tmp, err := os.CreateTemp(filepath.Dir(target), ".siteuploader-*")
-	if err != nil {
+	return saveLocalDownload(target, func(out io.Writer) error {
+		_, err := io.Copy(out, transferReader{f, r.socket})
 		return err
-	}
-	defer os.Remove(tmp.Name())
-	_, copyErr := io.Copy(tmp, transferReader{f, r.socket})
-	closeErr := tmp.Close()
-	if err := errors.Join(copyErr, closeErr); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), target)
+	})
 }
 
 const maxTextSize = 1 << 20

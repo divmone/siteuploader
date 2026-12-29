@@ -144,6 +144,7 @@ func TestSFTPWorkflow(t *testing.T) {
 	if len(items) != 0 {
 		t.Fatalf("expected empty directory after deletion, got %v", items)
 	}
+	t.Run("directory ZIP", func(t *testing.T) { testDirectoryZIP(t, r, dir) })
 
 	block, err := ssh.MarshalPrivateKeyWithPassphrase(userKey, "test", []byte("test-passphrase"))
 	must(t, err)

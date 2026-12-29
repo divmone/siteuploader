@@ -73,6 +73,7 @@ type action struct {
 type downloadTicket struct {
 	key, file string
 	expires   time.Time
+	directory bool
 }
 
 type transferReader struct {
@@ -392,7 +393,8 @@ func (a *application) fileAction(op string, in action) (any, error) {
 	if op == "list" {
 		return nil, a.list(strings.TrimSpace(in.Path))
 	}
-	if !validName(in.Name) {
+	currentDirectory := op == "download-ticket" && in.Name == "" && in.Path == "."
+	if !currentDirectory && !validName(in.Name) {
 		return nil, errors.New("некорректное имя файла или папки")
 	}
 	file := path.Join(a.dir, in.Name)
@@ -437,10 +439,10 @@ func (a *application) fileAction(op string, in action) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		if !info.Mode().IsRegular() {
-			return nil, errors.New("скачать можно только обычный файл")
+		if !info.Mode().IsRegular() && !info.IsDir() {
+			return nil, errors.New("выберите обычный файл или папку")
 		}
-		a.download = downloadTicket{rand.Text(), file, time.Now().Add(time.Minute)}
+		a.download = downloadTicket{key: rand.Text(), file: file, expires: time.Now().Add(time.Minute), directory: info.IsDir()}
 		return map[string]string{"url": "/download?ticket=" + a.download.key}, nil
 	}
 	if err != nil {
@@ -502,8 +504,25 @@ func (a *application) serveDownload(w http.ResponseWriter, r *http.Request) {
 	_ = a.remote.socket.SetDeadline(time.Now().Add(45 * time.Second))
 	defer a.remote.socket.SetDeadline(time.Time{})
 	info, err := a.remote.Lstat(ticket.file)
-	if err != nil || !info.Mode().IsRegular() {
+	if err != nil || (ticket.directory && !info.IsDir()) || (!ticket.directory && !info.Mode().IsRegular()) {
 		http.NotFound(w, r)
+		return
+	}
+	if ticket.directory {
+		tmp, err := os.CreateTemp("", ".siteuploader-*.zip")
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		defer os.Remove(tmp.Name())
+		defer tmp.Close()
+		if err := a.remote.writeDirectoryZIP(ticket.file, tmp, nil); err != nil {
+			http.Error(w, err.Error(), http.StatusBadGateway)
+			return
+		}
+		w.Header().Set("Content-Type", "application/zip")
+		w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": archiveRootName(ticket.file) + ".zip"}))
+		http.ServeContent(w, r, "archive.zip", time.Time{}, tmp)
 		return
 	}
 	f, err := a.remote.Open(ticket.file)

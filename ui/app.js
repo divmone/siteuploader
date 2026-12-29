@@ -145,7 +145,7 @@ function render() {
   $("disconnect").hidden = !connected || closed;
   $("delete-profile").hidden = !activeProfile;
   $("up").disabled = !state.directory || state.directory === "/";
-  for (const id of ["upload", "mkdir"]) $(id).disabled = !state.directory;
+  for (const id of ["upload", "mkdir", "archive-folder"]) $(id).disabled = !state.directory;
   renderFiles();
   toggleBusy();
 }
@@ -202,7 +202,8 @@ function selectFile(name) {
   $("selection-bar").hidden = !file;
   $("selection-name").textContent = file?.name || "";
   $("open-file").hidden = !file || !["folder", "link"].includes(file.kind);
-  $("download").hidden = file?.kind !== "file";
+  $("download").hidden = !file || !["file", "folder"].includes(file.kind);
+  $("download").textContent = file?.kind === "folder" ? "Скачать ZIP" : "Скачать";
   $("edit").hidden = file?.kind !== "file" || file.size > 1048576;
 }
 
@@ -342,18 +343,24 @@ $("mkdir").addEventListener("click", () => task(async () => {
   if (name !== null) applyState(await api("mkdir", {name}));
 }));
 $("open-file").addEventListener("click", () => activateFile(selection()));
-$("download").addEventListener("click", () => task(async () => {
+function startDownload(input, name, archive = false) {
+  return task(async () => {
+    const {url} = await api("download-ticket", input);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "";
+    document.body.append(link);
+    link.click();
+    link.remove();
+    const preparation = archive ? " Подготовка ZIP большой папки может занять время." : "";
+    notice(`Скачивание: ${name}.${preparation} Ход загрузки виден в браузере.`);
+  });
+}
+$("download").addEventListener("click", () => {
   const file = selection();
-  if (!file) return;
-  const {url} = await api("download-ticket", {name: file.name});
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "";
-  document.body.append(link);
-  link.click();
-  link.remove();
-  notice(`Скачивание: ${file.name}. Ход загрузки виден в браузере.`);
-}));
+  if (file) startDownload({name: file.name}, file.name + (file.kind === "folder" ? ".zip" : ""), file.kind === "folder");
+});
+$("archive-folder").addEventListener("click", () => startDownload({path: "."}, "папка в ZIP", true));
 $("edit").addEventListener("click", () => { const file = selection(); if (file) edit(file); });
 $("move").addEventListener("click", () => task(async () => {
   const file = selection();

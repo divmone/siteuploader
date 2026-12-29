@@ -43,7 +43,7 @@ Settings are stored in a `Site Uploader` subdirectory of the system configuratio
 
 - Double-click a directory to open it, or a UTF-8 text file up to 1 MiB to open the editor.
 - **Upload** (`Загрузить`) lets you select one or more files. You can also drag files from your file manager into the list.
-- **Download** (`Скачать`) saves the selected file to your computer. To replace a remote file, upload a new copy and confirm the replacement.
+- **Download** (`Скачать`) saves the selected file to your computer. Select a directory to use **Download ZIP** (`Скачать ZIP…`), or click **Folder to ZIP** (`Папку в ZIP…`) to download the currently open directory. The archive includes nested files, hidden files, and empty directories. Symbolic links are stored as links with their original targets. To replace a remote file, upload a new copy and confirm the replacement.
 - **Move / rename** (`Переместить / переименовать`, `F2`) accepts a new name or a destination path including the file or directory name, such as `/var/www/archive/index.html`.
 - **Folder** (`Папка`) creates a subdirectory. **Delete** (`Удалить`, `Delete`) asks for confirmation before removing a file, symbolic link, or empty directory. `F5` refreshes the list while focus is in the file interface.
 

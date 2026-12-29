@@ -7,6 +7,7 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/lxn/walk"
 	"github.com/lxn/win"
@@ -91,7 +92,12 @@ func (g *desktop) updateSelection() {
 	}
 	file, selected := g.selectedFile()
 	selected = selected && g.ready()
-	g.download.SetEnabled(selected && file.Kind == "file")
+	g.download.SetEnabled(selected && (file.Kind == "file" || file.Kind == "folder"))
+	if selected && file.Kind == "folder" {
+		g.download.SetText("Скачать ZIP…")
+	} else {
+		g.download.SetText("Скачать…")
+	}
 	g.edit.SetEnabled(selected && file.Kind == "file" && file.Size <= maxTextSize)
 	g.move.SetEnabled(selected)
 	g.remove.SetEnabled(selected)
@@ -213,7 +219,14 @@ func (g *desktop) uploadOne(filename, dir string) error {
 
 func (g *desktop) downloadFile() {
 	file, selected := g.selectedFile()
-	if !g.ready() || !selected || file.Kind != "file" {
+	if !g.ready() || !selected {
+		return
+	}
+	if file.Kind == "folder" {
+		g.downloadDirectory(path.Join(g.state.Directory, file.Name))
+		return
+	}
+	if file.Kind != "file" {
 		return
 	}
 	name := file.Name
@@ -233,6 +246,42 @@ func (g *desktop) downloadFile() {
 			g.report(err)
 		} else {
 			g.status.SetText("Сохранено: " + dialog.FilePath)
+		}
+	})
+}
+
+func (g *desktop) downloadCurrentDirectory() {
+	if g.ready() {
+		g.downloadDirectory(g.state.Directory)
+	}
+}
+
+func (g *desktop) downloadDirectory(source string) {
+	name := archiveRootName(source) + ".zip"
+	if strings.ContainsAny(name, "*?\"<>|\r\n") {
+		name = "folder.zip"
+	}
+	dialog := walk.FileDialog{Title: "Скачать папку в ZIP", FilePath: name, Filter: "Архив ZIP (*.zip)|*.zip", Flags: win.OFN_OVERWRITEPROMPT}
+	if ok, err := dialog.ShowSave(g.window); err != nil {
+		g.report(err)
+		return
+	} else if !ok {
+		return
+	}
+	lastUpdate := time.Time{}
+	g.work("Скачивание папки в ZIP…", func() error {
+		return g.app.remote.downloadDirectoryZIP(source, dialog.FilePath, func(entry string) {
+			if time.Since(lastUpdate) < 150*time.Millisecond {
+				return
+			}
+			lastUpdate = time.Now()
+			g.window.Synchronize(func() { g.status.SetText("Скачивание ZIP · " + entry) })
+		})
+	}, func(err error) {
+		if err != nil {
+			g.report(err)
+		} else {
+			g.status.SetText("Архив сохранён: " + dialog.FilePath)
 		}
 	})
 }

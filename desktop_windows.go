@@ -35,6 +35,7 @@ type desktop struct {
 	up         *walk.PushButton
 	upload     *walk.PushButton
 	mkdir      *walk.PushButton
+	archive    *walk.PushButton
 	download   *walk.PushButton
 	edit       *walk.PushButton
 	move       *walk.PushButton
@@ -111,7 +112,8 @@ func (g *desktop) create() error {
 						}},
 						Composite{Layout: HBox{MarginsZero: true, Spacing: 8}, Children: []Widget{
 							PushButton{AssignTo: &g.upload, Text: "Загрузить…", OnClicked: g.pickUpload},
-							PushButton{AssignTo: &g.mkdir, Text: "+ Папка…", OnClicked: g.makeDirectory}, HSpacer{},
+							PushButton{AssignTo: &g.mkdir, Text: "+ Папка…", OnClicked: g.makeDirectory},
+							PushButton{AssignTo: &g.archive, Text: "Папку в ZIP…", ToolTipText: "Скачать открытую папку целиком", OnClicked: g.downloadCurrentDirectory}, HSpacer{},
 							LineEdit{AssignTo: &g.search, CueBanner: "Поиск по папке", MaxSize: Size{Width: 250}, OnTextChanged: g.filterFiles},
 						}},
 						TableView{AssignTo: &g.table, Model: &g.model, AlternatingRowBG: true, LastColumnStretched: true,
@@ -171,6 +173,7 @@ func (g *desktop) refresh() {
 	g.up.SetEnabled(g.ready() && g.state.Directory != "/")
 	g.upload.SetEnabled(g.ready())
 	g.mkdir.SetEnabled(g.ready())
+	g.archive.SetEnabled(g.ready())
 	g.address.SetText(g.state.Directory)
 	g.window.SetTitle("Site Uploader")
 	if connected {
