@@ -11,6 +11,7 @@ try {
     New-Item -ItemType Directory -Path dist -Force | Out-Null
     $targets = @(
         @{ OS = 'windows'; Arch = 'amd64'; File = 'SiteUploader.exe'; Flags = '-s -w -H=windowsgui' },
+        @{ OS = 'windows'; Arch = 'amd64'; File = 'SiteUploader-console.exe'; Flags = '-s -w' },
         @{ OS = 'linux'; Arch = 'amd64'; File = 'SiteUploader-linux-x64'; Flags = '-s -w' },
         @{ OS = 'linux'; Arch = 'arm64'; File = 'SiteUploader-linux-arm64'; Flags = '-s -w' },
         @{ OS = 'darwin'; Arch = 'amd64'; File = 'SiteUploader-macos-x64'; Flags = '-s -w' },

@@ -22,8 +22,15 @@ var assets embed.FS
 
 func main() {
 	manual := flag.Bool("manual", false, "print the private local URL instead of opening the browser")
+	sshProfile := flag.String("ssh-profile", "", "open an SSH terminal using a saved site profile")
 	flag.Parse()
-	if err := run(*manual); err != nil {
+	var err error
+	if *sshProfile != "" {
+		err = runProfileShell(*sshProfile)
+	} else {
+		err = launch(*manual)
+	}
+	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

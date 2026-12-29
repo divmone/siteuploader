@@ -1,21 +1,24 @@
 # Site Uploader
 
-A file manager for Windows, Linux, and macOS that connects to remote servers over SFTP. The app opens its interface in your default browser and runs a local Go server bound to `127.0.0.1`. You need a browser and access to an SFTP server.
+A file manager that connects to remote servers over SFTP. The Windows version opens a native desktop window written in Go with Walk. Linux and macOS use the browser interface, served by a local Go server bound to `127.0.0.1`.
 
 | Platform | File in `dist` |
 | --- | --- |
 | Windows x64 | `SiteUploader.exe` |
+| Windows x64, console and SSH terminal | `SiteUploader-console.exe` |
 | Linux x64 / ARM64 | `SiteUploader-linux-x64` / `SiteUploader-linux-arm64` |
 | macOS Apple Silicon / Intel | `SiteUploader-macos-arm64` / `SiteUploader-macos-x64` |
 
-On Windows, open the `.exe` file. On Linux and macOS, make the binary executable with `chmod +x` if needed, then run it from a terminal. For example, on an Apple Silicon Mac, run the following commands.
+On Windows, double-click `SiteUploader.exe` to open the native window. Saved profiles and passwords from the browser version load automatically under the same Windows account. Close the window to stop the app.
+
+On Linux and macOS, make the binary executable with `chmod +x` if needed, then run it from a terminal. For example, on an Apple Silicon Mac, run the following commands.
 
 ```sh
 chmod +x ./SiteUploader-macos-arm64
 ./SiteUploader-macos-arm64
 ```
 
-The macOS builds are unsigned and have not been notarized by Apple. Click **Quit** in the sidebar to close the connection and stop the app. The `-manual` option prints the local URL so you can open it in a browser yourself.
+The macOS builds are unsigned and have not been notarized by Apple. In the browser interface, click **Quit** in the sidebar to close the connection and stop the app. The `-manual` option prints a local URL for the browser interface. On Windows, use the console executable with this option.
 
 The app interface is currently in Russian. Button names below are translated into English, with the corresponding Russian labels included where helpful.
 
@@ -30,7 +33,7 @@ The server must have the SFTP subsystem enabled. Uploading, replacing, moving, a
 
 ## Site profiles
 
-Click **+** next to **Sites** (`Сайты`), fill in the connection details, and click **Save profile…** (`Сохранить профиль…`). Select a site in the sidebar to load its profile. To update or rename a profile, select it and save it again.
+Click **New profile** (`+ Новый профиль`) on Windows, or **+** next to **Sites** (`Сайты`) in the browser interface. Fill in the connection details and click **Save profile…** (`Сохранить профиль…`). Select a site in the sidebar to load its profile. To update or rename a profile, select it and save it again.
 
 To remember an SSH password or key passphrase, enter it, select **Remember password when saving the profile** (`Запомнить пароль при сохранении профиля`), and save the profile. Passwords are protected using DPAPI on Windows, Keychain on macOS, and Secret Service on Linux. Saving passwords on Linux requires a running Secret Service provider, such as GNOME Keyring. To remove a saved password, clear the checkbox and save the profile again.
 
@@ -45,6 +48,16 @@ Settings are stored in a `Site Uploader` subdirectory of the system configuratio
 - **Folder** (`Папка`) creates a subdirectory. **Delete** (`Удалить`, `Delete`) asks for confirmation before removing a file, symbolic link, or empty directory. `F5` refreshes the list while focus is in the file interface.
 
 Replacing an existing file or saving changes from the editor requires the server to support the `posix-rename@openssh.com` SFTP extension. This keeps the original file intact until the replacement has finished uploading.
+
+## SSH terminal from a saved profile
+
+The console executable can open an interactive SSH shell using a saved profile. Run it from PowerShell in the project directory, replacing `My site` with the profile name.
+
+```powershell
+.\dist\SiteUploader-console.exe -ssh-profile "My site"
+```
+
+The profile must contain a saved password or a private key path. The server host key must already have been approved in the app. Type `exit` to leave the remote shell.
 
 ## Building from source
 

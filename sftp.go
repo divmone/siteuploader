@@ -37,11 +37,25 @@ type remote struct {
 }
 
 func connect(o connectionOptions, fingerprint string) (*remote, error) {
+	transport, conn, err := connectSSH(o, fingerprint)
+	if err != nil {
+		return nil, err
+	}
+	client, err := sftp.NewClient(transport)
+	if err != nil {
+		_ = transport.Close()
+		return nil, fmt.Errorf("не удалось запустить SFTP: %w", err)
+	}
+	_ = conn.SetDeadline(time.Time{})
+	return &remote{client, transport, conn}, nil
+}
+
+func connectSSH(o connectionOptions, fingerprint string) (*ssh.Client, net.Conn, error) {
 	var auth ssh.AuthMethod
 	if o.keyPath != "" {
 		key, err := os.ReadFile(o.keyPath)
 		if err != nil {
-			return nil, fmt.Errorf("чтение ключа: %w", err)
+			return nil, nil, fmt.Errorf("чтение ключа: %w", err)
 		}
 		signer, err := ssh.ParsePrivateKey(key)
 		var encrypted *ssh.PassphraseMissingError
@@ -49,7 +63,7 @@ func connect(o connectionOptions, fingerprint string) (*remote, error) {
 			signer, err = ssh.ParsePrivateKeyWithPassphrase(key, []byte(o.secret))
 		}
 		if err != nil {
-			return nil, fmt.Errorf("не удалось открыть SSH-ключ (проверьте формат и пароль ключа): %w", err)
+			return nil, nil, fmt.Errorf("не удалось открыть SSH-ключ (проверьте формат и пароль ключа): %w", err)
 		}
 		auth = ssh.PublicKeys(signer)
 	} else {
@@ -72,22 +86,16 @@ func connect(o connectionOptions, fingerprint string) (*remote, error) {
 	}
 	conn, err := net.DialTimeout("tcp", o.address, 12*time.Second)
 	if err != nil {
-		return nil, fmt.Errorf("подключение к %s: %w", o.address, err)
+		return nil, nil, fmt.Errorf("подключение к %s: %w", o.address, err)
 	}
 	_ = conn.SetDeadline(time.Now().Add(20 * time.Second))
 	sshConn, channels, requests, err := ssh.NewClientConn(conn, o.address, config)
 	if err != nil {
 		_ = conn.Close()
-		return nil, err
+		return nil, nil, err
 	}
 	transport := ssh.NewClient(sshConn, channels, requests)
-	client, err := sftp.NewClient(transport)
-	if err != nil {
-		_ = transport.Close()
-		return nil, fmt.Errorf("не удалось запустить SFTP: %w", err)
-	}
-	_ = conn.SetDeadline(time.Time{})
-	return &remote{client, transport, conn}, nil
+	return transport, conn, nil
 }
 
 func (r *remote) close() {
@@ -219,7 +227,7 @@ func (r *remote) download(source, target string) error {
 		return err
 	}
 	defer os.Remove(tmp.Name())
-	_, copyErr := io.Copy(tmp, f)
+	_, copyErr := io.Copy(tmp, transferReader{f, r.socket})
 	closeErr := tmp.Close()
 	if err := errors.Join(copyErr, closeErr); err != nil {
 		return err

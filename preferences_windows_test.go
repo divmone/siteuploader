@@ -20,6 +20,7 @@ func TestSavedProfiles(t *testing.T) {
 	must(t, err)
 	p.Profiles = append(p.Profiles, second)
 	p.LastProfile = second.Name
+	p.Fingerprints["second.example:2222"] = "SHA256:second"
 	must(t, p.save())
 	name, err := preferencesPath()
 	must(t, err)
@@ -38,6 +39,11 @@ func TestSavedProfiles(t *testing.T) {
 	must(t, err)
 	if secret != password {
 		t.Fatal("saved password did not round-trip")
+	}
+	options, fingerprint, err := profileSSHOptions(second.Name)
+	must(t, err)
+	if options.address != "second.example:2222" || options.user != "web" || options.secret != password || fingerprint != "SHA256:second" {
+		t.Fatal("SSH terminal did not load the saved profile correctly")
 	}
 	if _, err := unprotectSecret(second.ProtectedSecret, loaded.Profiles[0].credentialScope()); err == nil {
 		t.Fatal("saved password can be decrypted for a different connection")
